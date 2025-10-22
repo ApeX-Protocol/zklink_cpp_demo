@@ -1,0 +1,7 @@
+## 编译
+docker build --target zklink_cpp_demo -t zklink_cpp_demo -f containers/Dockerfile.al2 .
+
+## 运行
+docker run -it zklink_cpp_demo /bin/bash
+
+export LD_LIBRARY_PATH=/usr/lib64/:/lib64:/lib:/lib/x86_64-linux-gnu && zklink_cpp_demo

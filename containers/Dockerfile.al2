@@ -1,0 +1,51 @@
+# Copyright 2020-2022 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+ARG BASE_IMAGE=ubuntu:24.04
+
+FROM $BASE_IMAGE as zklink_cpp_demo 
+
+RUN apt-get update
+RUN apt-get install -y \
+    cmake \
+    gcc \
+    g++ \
+    git \
+    tar \
+    make \
+    curl \
+    python3 \
+    build-essential \
+    ninja-build \
+    doxygen \
+    wget \
+    libssl-dev \
+    pkg-config
+
+WORKDIR /tmp/crt-builder
+
+RUN wget -q https://go.dev/dl/go1.24.2.linux-amd64.tar.gz && \
+    tar -C /usr/local -xzf go1.24.2.linux-amd64.tar.gz && \
+    rm go1.24.2.linux-amd64.tar.gz
+
+ENV PATH="/usr/local/go/bin:${PATH}"
+ENV GOPATH="/go"
+ENV PATH="${GOPATH}/bin:${PATH}"
+
+RUN curl https://sh.rustup.rs -sSf | sh -s -- -y --profile minimal --default-toolchain 1.85
+ENV PATH="/root/.cargo/bin:${PATH}"
+
+RUN git clone --branch apex-devnet --single-branch https://github.com/zkLinkProtocol/zklink_sdk.git \
+    && cd zklink_sdk \
+    && git checkout 944de2c3f535c0b0648d015935eeab23318e65e2 \
+    && sed -i 's/channel = "1.77.0"/channel = "1.78.0"/' rust-toolchain \
+    && rustc --version \
+    && make prepare_ffi_cpp \
+    && make build_cpp \
+    && cd ..
+RUN mv zklink_sdk/target/release/libzklink_sdk.so /usr/lib64
+
+COPY . aws-nitro-enclaves-sdk-c
+RUN cmake -DCMAKE_PREFIX_PATH=/usr -DCMAKE_INSTALL_PREFIX=/usr -GNinja \
+    -S aws-nitro-enclaves-sdk-c -B aws-nitro-enclaves-sdk-c/build
+RUN cmake --build aws-nitro-enclaves-sdk-c/build --parallel $(nproc) --target install
